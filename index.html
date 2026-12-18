@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RSVP, Live Guestbook & Live Gallery</title>
+<style>
+  body { background: transparent; font-family: sans-serif; color: #333; margin: 0; padding: 15px; }
+  .kotak { background: rgba(255, 255, 255, 0.9); border-radius: 16px; padding: 20px; margin-bottom: 20px; box-shadow: 0 4px 12px rgba(0,0,0,0.06); }
+  h3 { margin-top: 0; text-align: center; color: #222; font-size: 18px; }
+  label { font-size: 12px; font-weight: bold; color: #555; display: block; margin-top: 8px; }
+  input, select, textarea, button { width: 100%; padding: 10px; margin: 5px 0 10px 0; border-radius: 8px; border: 1px solid #ccc; box-sizing: border-box; font-size: 14px; }
+  button { background: #2c3e50; color: white; border: none; font-weight: bold; cursor: pointer; padding: 12px; font-size: 15px; margin-top: 10px; }
+  button:disabled { background: #95a5a6; }
+  
+  .notis-galeri { background: #f8f9fa; border: 1px dashed #ccc; padding: 10px; border-radius: 8px; font-size: 12px; color: #666; text-align: center; margin: 8px 0; }
+
+  .scroll-box { max-height: 280px; overflow-y: auto; padding-right: 5px; }
+  .ucapan-item { border-bottom: 1px solid #eee; padding: 12px 0; display: flex; gap: 12px; align-items: flex-start; }
+  .ucapan-item:last-child { border-bottom: none; }
+  .ucapan-teks-box { flex: 1; }
+  .ucapan-nama { font-weight: bold; font-size: 14px; color: #222; }
+  .ucapan-status { font-size: 11px; background: #eee; padding: 2px 6px; border-radius: 4px; margin-left: 5px; font-weight: normal; }
+  .ucapan-teks { font-size: 13px; color: #555; margin-top: 5px; line-height: 1.4; }
+  .ucapan-thumb { width: 55px; height: 55px; object-fit: cover; border-radius: 8px; border: 1px solid #ddd; }
+
+  .galeri-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+  .galeri-grid img { width: 100%; height: 105px; object-fit: cover; border-radius: 8px; border: 1px solid #eee; }
+</style>
+</head>
+<body>
+
+<div class="kotak">
+  <h3>Sahkan Kehadiran & Ucapan</h3>
+  
+  <label>Nama Penuh</label>
+  <input type="text" id="nama" placeholder="Contoh: Ahmad & Keluarga" required>
+  
+  <label>Status Kehadiran</label>
+  <select id="hadir">
+    <option value="Hadir">Ya, Saya Akan Hadir</option>
+    <option value="Tidak Hadir">Maaf, Tidak Dapat Hadir</option>
+  </select>
+  
+  <label>Jumlah Kehadiran (Orang)</label>
+  <input type="number" id="jumlah" value="1" min="1" max="15">
+  
+  <label>Ucapan Untuk Pengantin</label>
+  <textarea id="ucapan" rows="3" placeholder="Tulis ucapan dan doa anda di sini..."></textarea>
+  
+  <div id="ruangUploadGambar">
+    <label>Muat Naik Gambar (Pilihan)</label>
+    <input type="file" id="inputGambar" accept="image/*">
+    <p style="font-size:11px; color:#777; margin-top:-5px;">*Boleh kongsi gambar selfie atau kenangan majlis.</p>
+  </div>
+  <div id="notisTutupUpload" class="notis-galeri" style="display:none;"></div>
+  
+  <button id="btnHantar" onclick="hantarSemua()">Hantar RSVP</button>
+</div>
+
+<div class="kotak">
+  <h3>Live Guestbook</h3>
+  <div id="senaraiUcapan" class="scroll-box">Memuatkan ucapan...</div>
+</div>
+
+<div class="kotak" id="kotakGaleri">
+  <h3>Live Gallery</h3>
+  <div id="senaraiGambar" class="galeri-grid scroll-box"></div>
+</div>
+
+<script>
+  const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbw8rRkVEv6HOMqnnPLmN9bY8gksFrb6SkRdJzUEqvS3T73eIepVAAP-FLYNWuFnrTBxqA/exec";
+  const TARIKH_MAJLIS = "2026-12-18";
+
+  window.onload = function() {
+    semakTempohGaleri();
+    muatData();
+  };
+
+  function semakTempohGaleri() {
+    let mula = new Date(TARIKH_MAJLIS + "T00:00:00");
+    let tamat = new Date(mula.getTime() + (7 * 24 * 60 * 60 * 1000));
+    let sekarang = new Date();
+
+    let ruangUpload = document.getElementById("ruangUploadGambar");
+    let notis = document.getElementById("notisTutupUpload");
+
+    if (sekarang < mula) {
+      ruangUpload.style.display = "none";
+      notis.style.display = "block";
+      notis.innerText = "Ruangan muat naik gambar akan dibuka bermula pada hari majlis (" + TARIKH_MAJLIS + ").";
+    } else if (sekarang > tamat) {
+      ruangUpload.style.display = "none";
+      notis.style.display = "block";
+      notis.innerText = "Tempoh 7 hari muat naik gambar majlis telah tamat. Terima kasih!";
+    } else {
+      ruangUpload.style.display = "block";
+      notis.style.display = "none";
+    }
+  }
+
+  function muatData() {
+    fetch(SCRIPT_URL)
+      .then(res => res.json())
+      .then(data => {
+        let htmlUcapan = "";
+        let htmlGambar = "";
+
+        data.forEach(row => {
+          let nama = row[1];
+          let hadir = row[2];
+          let ucapan = row[4];
+          let linkGambar = row[5];
+
+          if (ucapan || linkGambar) {
+            let imgHtml = linkGambar ? `<img src="${linkGambar}" class="ucapan-thumb" alt="Foto">` : "";
+            htmlUcapan += `
+              <div class="ucapan-item">
+                <div class="ucapan-teks-box">
+                  <div class="ucapan-nama">${nama} <span class="ucapan-status">${hadir}</span></div>
+                  <div class="ucapan-teks">${ucapan || "<i>Berkongsi gambar</i>"}</div>
+                </div>
+                ${imgHtml}
+              </div>`;
+          }
+
+          if (linkGambar) {
+            htmlGambar += `<img src="${linkGambar}" alt="Gambar oleh ${nama}">`;
+          }
+        });
+
+        document.getElementById("senaraiUcapan").innerHTML = htmlUcapan || "<p style='text-align:center; font-size:13px; color:#777;'>Jadilah yang pertama menulis ucapan!</p>";
+        document.getElementById("senaraiGambar").innerHTML = htmlGambar || "<p style='grid-column: span 3; text-align:center; font-size:13px; color:#777;'>Belum ada gambar dimuat naik.</p>";
+      });
+  }
+
+  function hantarSemua() {
+    let nama = document.getElementById("nama").value.trim();
+    if (!nama) return alert("Sila masukkan nama anda dahulu.");
+
+    let btn = document.getElementById("btnHantar");
+    btn.disabled = true;
+    btn.innerText = "Sedang menghantar...";
+
+    let failInput = document.getElementById("inputGambar");
+    let payload = {
+      nama: nama,
+      hadir: document.getElementById("hadir").value,
+      jumlah: document.getElementById("jumlah").value,
+      ucapan: document.getElementById("ucapan").value.trim(),
+      fail: ""
+    };
+
+    if (failInput && failInput.files.length > 0) {
+      let reader = new FileReader();
+      reader.onload = function(event) {
+        let img = new Image();
+        img.onload = function() {
+          let canvas = document.createElement("canvas");
+          let maxWidth = 800;
+          let scale = maxWidth / img.width;
+          canvas.width = maxWidth;
+          canvas.height = img.height * scale;
+          let ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          payload.fail = canvas.toDataURL("image/jpeg", 0.7);
+          kirimKeGoogle(payload, btn);
+        };
+        img.src = event.target.result;
+      };
+      reader.readAsDataURL(failInput.files[0]);
+    } else {
+      kirimKeGoogle(payload, btn);
+    }
+  }
+
+  function kirimKeGoogle(payload, btn) {
+    fetch(SCRIPT_URL, {
+      method: "POST",
+      body: JSON.stringify(payload)
+    })
+    .then(() => {
+      alert("Terima kasih! Maklumat RSVP anda telah direkodkan.");
+      document.getElementById("nama").value = "";
+      document.getElementById("ucapan").value = "";
+      if(document.getElementById("inputGambar")) document.getElementById("inputGambar").value = "";
+      btn.disabled = false;
+      btn.innerText = "Hantar RSVP";
+      muatData();
+    })
+    .catch(() => {
+      alert("Ralat sambungan. Sila cuba lagi.");
+      btn.disabled = false;
+      btn.innerText = "Hantar RSVP";
+    });
+  }
+</script>
+</body>
+</html>
