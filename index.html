@@ -177,16 +177,22 @@
   function kirimKeGoogle(payload, btn) {
     fetch(SCRIPT_URL, {
       method: "POST",
+      mode: "no-cors",
+      headers: {
+        "Content-Type": "text/plain"
+      },
       body: JSON.stringify(payload)
     })
     .then(() => {
-      alert("Terima kasih! Maklumat RSVP anda telah direkodkan.");
-      document.getElementById("nama").value = "";
-      document.getElementById("ucapan").value = "";
-      if(document.getElementById("inputGambar")) document.getElementById("inputGambar").value = "";
-      btn.disabled = false;
-      btn.innerText = "Hantar RSVP";
-      muatData();
+      setTimeout(() => {
+        alert("Terima kasih! Maklumat RSVP anda telah direkodkan.");
+        document.getElementById("nama").value = "";
+        document.getElementById("ucapan").value = "";
+        if(document.getElementById("inputGambar")) document.getElementById("inputGambar").value = "";
+        btn.disabled = false;
+        btn.innerText = "Hantar RSVP";
+        muatData();
+      }, 2000);
     })
     .catch(() => {
       alert("Ralat sambungan. Sila cuba lagi.");
@@ -194,6 +200,7 @@
       btn.innerText = "Hantar RSVP";
     });
   }
+
 </script>
 </body>
 </html>
